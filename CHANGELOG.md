@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- `hackney` is no longer a runtime dependency (it stays for dev/test only). The adapter does not call hackney itself; it only reaches it through ExAws' default HTTP client. Apps that use hackney must now list it in their own dependencies. Apps can also configure another ExAws HTTP client (for example `ExAws.Request.Req`) and drop hackney altogether. This also allows `ex_aws` 2.7+, which requires `hackney ~> 4.0` when hackney is present.
 - Requires :ex_aws_dynamo 4.3, which no longer passes through maps that look like DynamoDB
   attribute values. Fixes two regressions when running against that version:
   - Fetching, `update_all` or `delete_all` over more than one page of results failed with a
