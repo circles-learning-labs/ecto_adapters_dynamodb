@@ -18,8 +18,8 @@ defmodule Ecto.Adapters.DynamoDB.TestRepo.Migrations.AddRabbitTable do
                            ]
                          ) do
       add(:id, :string, primary_key: true)
-      add(:name, :string, hash_key: true)
-      add(:foo, :string, hash_key: true)
+      add(:name, :string)
+      add(:foo, :string)
 
       timestamps()
     end

@@ -20,7 +20,7 @@ defmodule Ecto.Adapters.DynamoDB.TestRepo.Migrations.AddNameIndexToCat do
               ]
             ]
           ) do
-      add(:name, :string, hash_key: true)
+      add(:name, :string)
     end
   end
 

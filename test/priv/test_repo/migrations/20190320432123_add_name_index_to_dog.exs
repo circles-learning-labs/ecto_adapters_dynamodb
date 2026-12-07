@@ -15,7 +15,7 @@ defmodule Ecto.Adapters.DynamoDB.TestRepo.Migrations.AddNameIndexToDog do
               ]
             ]
           ) do
-      add(:name, :string, hash_key: true)
+      add(:name, :string)
     end
   end
 
