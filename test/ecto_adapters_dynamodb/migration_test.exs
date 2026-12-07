@@ -190,6 +190,24 @@ defmodule Ecto.Adapters.DynamoDB.Migration.Test do
              } = table_description
     end
 
+    # This must come before the skipped test below, since its migration is never run.
+    test "create table with a composite primary key" do
+      result = Ecto.Migrator.run(TestRepo, @migration_path, :up, step: 1)
+      assert length(result) == 1
+
+      table_description = Ecto.Adapters.DynamoDB.Info.table_info(TestRepo, "composite")
+
+      assert [
+               %{"AttributeName" => "id", "KeyType" => "HASH"},
+               %{"AttributeName" => "page_num", "KeyType" => "RANGE"}
+             ] = table_description["KeySchema"]
+
+      assert [
+               %{"AttributeName" => "id", "AttributeType" => "S"},
+               %{"AttributeName" => "page_num", "AttributeType" => "N"}
+             ] = Enum.sort_by(table_description["AttributeDefinitions"], & &1["AttributeName"])
+    end
+
     @tag :skip
     # It looks like this request currently crashes DDB local. As far as I can tell
     # the request itself is being generated correctly

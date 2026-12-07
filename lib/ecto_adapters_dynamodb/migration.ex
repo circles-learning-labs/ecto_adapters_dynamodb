@@ -8,9 +8,11 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
   @moduledoc """
   Implements Ecto migrations for `create table` and `alter table`.
 
-  The functions, `add`, `remove` and `modify` correspond to indexes on the DynamoDB table. Using `add`, the second parameter, field type (which corresponds with the DynamoDB attribute) must be specified. Use the third parameter to specify a primary key not already specified. For a HASH-only primary key, use `primary_key: true` as the third parameter. For a composite primary key (HASH and RANGE), in addition to the `primary_key` specification, set the third parameter on the range key attribute to `range_key: true`. There should be only one primary key (hash or composite) specified per table.
+  The functions, `add`, `remove` and `modify` correspond to indexes on the DynamoDB table. Using `add`, the second parameter, field type (which corresponds with the DynamoDB attribute) must be specified. Use the third parameter to specify the table's primary key. A DynamoDB table has exactly one primary key, made up of either a single attribute (HASH) or two attributes (HASH and RANGE, a composite primary key). For a HASH-only primary key, use `primary_key: true` on that one attribute. For a composite primary key, use `primary_key: true` on both attributes: the first one declared is the HASH key and the second is the RANGE key. Specifying `primary_key: true` on more than two attributes raises an error.
 
-  To specify index details, such as provisioned throughput, create_if_not_exists/drop_if_exists, billing_mode, and global and local indexes, use the `options` keyword in `create table` and `alter table`, please see the examples below for greater detail.
+  To specify index details, such as provisioned throughput, create_if_not_exists/drop_if_exists, billing_mode, and global and local indexes, use the `options` keyword in `create table` and `alter table`, please see the examples below for greater detail. To change the provisioned throughput of an existing global secondary index, list it under `global_indexes` in `alter table` with its `index_name` and new `provisioned_throughput`, and no `keys`.
+
+  *As of `ecto_sql` 3.15, `add`, `remove` and `modify` raise on options Ecto does not know about, so the adapter-specific column options that earlier versions of this adapter used are no longer available: `range_key: true` (use a second `primary_key: true`), `hash_key: true` (never had any effect; just remove it) and `modify ..., provisioned_throughput: [r, w]` (use the `global_indexes` table option as described above). The `range_key` and `modify` forms are still honoured when running against older versions of `ecto_sql`.*
 
   *Please note that `change` may not work as expected on rollback. We recommend specifying `up` and `down` instead.*
 
@@ -31,8 +33,8 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
           provisioned_throughput: [20,20]
         ]) do
 
-        add :email,   :string, primary_key: true  # primary composite key
-        add :title,   :string, range_key: true    # primary composite key
+        add :email,   :string, primary_key: true  # primary composite key (HASH)
+        add :title,   :string, primary_key: true  # primary composite key (RANGE)
         add :content, :string
       end
     end
@@ -52,7 +54,7 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
         ]) do
 
         add :id, :string, primary_key: true
-        add :name, :string, hash_key: true
+        add :name, :string
       end
     end
 
@@ -75,7 +77,7 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
           ]
         ]) do
 
-        add :content, string
+        add :content, :string
       end
     end
 
@@ -95,9 +97,15 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
   # Migration file 4:
 
     def up do
-      alter table(:post) do
-        # modify will not be processed in a rollback if 'change' is used
-        modify :"email_content", :string, provisioned_throughput: [2,2]
+      alter table(:post,
+        options: [
+          global_indexes: [
+            # no keys: updates the throughput of an existing index
+            [index_name: "email_content",
+             provisioned_throughput: [2,2]]
+          ]
+        ]) do
+
         remove :content
       end
     end
@@ -108,11 +116,12 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
           global_indexes: [
             [index_name: "content",
              keys: [:content],
-             projection: [projection_type: :include, non_key_attributes: [:email]]]
+             projection: [projection_type: :include, non_key_attributes: [:email]]],
+            [index_name: "email_content",
+             provisioned_throughput: [100,100]]
           ]
         ]) do
 
-        modify :"email_content", :string, provisioned_throughput: [100,100]
         add :content, :string
       end
     end
@@ -264,6 +273,8 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
       end
 
     create = build_secondary_indexes(to_create) |> Enum.map(fn index -> %{create: index} end)
+
+    update = update ++ build_throughput_updates(table.options[:global_indexes])
 
     data =
       %{global_secondary_index_updates: create ++ delete ++ update}
@@ -663,11 +674,21 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
       Enum.reduce(field_clauses, {nil, nil, []}, fn {cmd, field, type, opts},
                                                     {hash, range, key_list} ->
         cond do
-          cmd == :add and opts[:primary_key] == true ->
-            {field, range, [{field, type} | key_list]}
-
+          # Legacy syntax: ecto_sql 3.15+ no longer lets this option through.
           cmd == :add and opts[:range_key] == true ->
             {hash, field, [{field, type} | key_list]}
+
+          # The first primary key declared is the hash key, the second is the range key.
+          cmd == :add and opts[:primary_key] == true and is_nil(hash) ->
+            {field, range, [{field, type} | key_list]}
+
+          cmd == :add and opts[:primary_key] == true and is_nil(range) ->
+            {hash, field, [{field, type} | key_list]}
+
+          cmd == :add and opts[:primary_key] == true ->
+            raise(
+              "#{inspect(__MODULE__)}.build_key_schema error: too many primary keys specified for table #{inspect(table_name)}: #{inspect([hash, range, field])}. A DynamoDB primary key has at most a hash key and a range key."
+            )
 
           cmd == :add and Enum.member?(secondary_index_atoms, field) ->
             {hash, range, [{field, type} | key_list]}
@@ -707,6 +728,18 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
     end)
   end
 
+  # Indexes listed in the options of 'alter table' with a throughput but no keys
+  # are existing indexes whose throughput is to be updated.
+  defp build_throughput_updates(nil), do: []
+
+  defp build_throughput_updates(global_indexes) do
+    for index <- global_indexes,
+        is_nil(index[:keys]),
+        throughput = index[:provisioned_throughput] do
+      %{update: maybe_add_throughput(%{index_name: index[:index_name]}, throughput)}
+    end
+  end
+
   defp build_secondary_key_schema(keys) do
     case keys do
       [hash] ->
@@ -739,6 +772,7 @@ defmodule Ecto.Adapters.DynamoDB.Migration do
         {:remove, field} ->
           {[%{delete: %{index_name: field}} | delete], update, key_list}
 
+        # Legacy syntax: ecto_sql 3.15+ no longer lets :provisioned_throughput through.
         {:modify, field, _type, opts} ->
           {delete,
            [

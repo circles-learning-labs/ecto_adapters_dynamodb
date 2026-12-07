@@ -2,6 +2,19 @@
 
 [v2.x.x -> v3.x.x upgrade guide](/upgrade_guides/version_3_upgrade_guide.md)
 
+## v3.7.0
+- BREAKING: Adds support for :ecto_sql 3.15, which raises on column options it does not know about
+  in migrations. The adapter-specific options to `add` and `modify` therefore have replacements
+  that work on every supported version of :ecto_sql. Migrations using the old forms keep working
+  on :ecto_sql < 3.15 but must be edited before they can run on 3.15+:
+  - `add ..., range_key: true`: declare the range key with `primary_key: true` instead. The first
+    primary key declared in a table is the HASH key and the second is the RANGE key. Declaring
+    more than two now raises.
+  - `modify :index_name, :type, provisioned_throughput: [r, w]`: list the index in the
+    `global_indexes` option of `alter table` with its `index_name` and `provisioned_throughput`
+    and no `keys`.
+  - `add ..., hash_key: true`: never had any effect; remove it.
+
 ## v3.6.2
 
 - `hackney` is no longer a runtime dependency (it stays for dev/test only). The adapter does not call hackney itself; it only reaches it through ExAws' default HTTP client. Apps that use hackney must now list it in their own dependencies. Apps can also configure another ExAws HTTP client (for example `ExAws.Request.Req`) and drop hackney altogether. This also allows `ex_aws` 2.7+, which requires `hackney ~> 4.0` when hackney is present.

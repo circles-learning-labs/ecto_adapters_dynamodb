@@ -14,7 +14,7 @@ defmodule Ecto.Adapters.DynamoDB.TestRepo.Migrations.AddNameIndexToBillingModeTe
               ]
             ]
           ) do
-      add(:name, :string, hash_key: true)
+      add(:name, :string)
     end
   end
 

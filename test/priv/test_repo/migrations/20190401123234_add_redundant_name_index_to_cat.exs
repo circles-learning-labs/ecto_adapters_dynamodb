@@ -19,7 +19,7 @@ defmodule Ecto.Adapters.DynamoDB.TestRepo.Migrations.AddRedundantNameIndexToCat 
               ]
             ]
           ) do
-      add(:name, :string, hash_key: true)
+      add(:name, :string)
     end
   end
 

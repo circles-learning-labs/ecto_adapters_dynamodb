@@ -203,6 +203,7 @@ defmodule TestHelper do
     Dynamo.delete_table("dog") |> request()
     Dynamo.delete_table("cat") |> request()
     Dynamo.delete_table("stream") |> request()
+    Dynamo.delete_table("composite") |> request()
     Dynamo.delete_table("rabbit") |> request()
     Dynamo.delete_table("billing_mode_test") |> request()
     Dynamo.delete_table("test_schema_migrations") |> request()
