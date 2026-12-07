@@ -1008,6 +1008,46 @@ defmodule Ecto.Adapters.DynamoDB.Test do
     end
   end
 
+  # A :scan_limit of 1 gives each record its own page, so every operation below has to continue
+  # from the LastEvaluatedKey of the previous page.
+  describe "results spanning multiple pages" do
+    setup context do
+      email = "#{context.test}@test.com"
+
+      people =
+        for n <- 1..3 do
+          %{id: "person:#{context.test}:#{n}", first_name: "Page", age: n, email: email}
+        end
+
+      TestRepo.insert_all(Person, people)
+
+      on_exit(fn ->
+        TestRepo.delete_all(from(p in Person, where: p.id in ^Enum.map(people, & &1.id)))
+      end)
+
+      %{query: from(p in Person, where: p.email == ^email), people: people}
+    end
+
+    test "all", %{query: query, people: people} do
+      assert query
+             |> TestRepo.all(scan_limit: 1, page_limit: 3)
+             |> Enum.map(& &1.id)
+             |> Enum.sort() == Enum.map(people, & &1.id)
+    end
+
+    test "update_all", %{query: query} do
+      assert TestRepo.update_all(query, [set: [last_name: "Paged"]], scan_limit: 1) == {3, []}
+
+      assert query |> TestRepo.all() |> Enum.map(& &1.last_name) ==
+               ["Paged", "Paged", "Paged"]
+    end
+
+    test "delete_all", %{query: query} do
+      assert TestRepo.delete_all(query, scan_limit: 1) == {3, nil}
+      assert TestRepo.all(query) == []
+    end
+  end
+
   # DynamoDB has a constraint on the call to BatchGetItem, where attempts to retrieve more than 100 records will be rejected.
   # We allow the user to call all() for more than 100 records by breaking up the requests into blocks of 100.
   # https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchGetItem.html

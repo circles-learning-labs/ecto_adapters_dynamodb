@@ -2,6 +2,7 @@ defmodule Ecto.Adapters.DynamoDB.RecursiveFetch do
   alias Ecto.Adapters.DynamoDB
   alias Ecto.Adapters.DynamoDB.Query
   alias Ecto.Repo
+  alias ExAws.Dynamo.Encoded
 
   @typep fetch_func :: (Query.table_name(), keyword -> ExAws.Operation.JSON.t())
 
@@ -33,7 +34,8 @@ defmodule Ecto.Adapters.DynamoDB.RecursiveFetch do
         repo,
         func,
         table,
-        updated_expressions ++ [exclusive_start_key: fetch_result["LastEvaluatedKey"]],
+        updated_expressions ++
+          [exclusive_start_key: Encoded.attributes(fetch_result["LastEvaluatedKey"])],
         updated_recursive.new_value,
         combine_results(result, fetch_result)
       )

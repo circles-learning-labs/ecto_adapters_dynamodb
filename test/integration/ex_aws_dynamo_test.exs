@@ -50,7 +50,7 @@ defmodule Ecto.Adapters.DynamoDB.Integration.ExAws.Dynamo.Test do
     assert Dynamo.Decoder.decode(%{"NULL" => "true"}) == nil
     assert Dynamo.Decoder.decode(%{"B" => "Zm9vYmFy"}) == "foobar"
     assert Dynamo.Decoder.decode(%{"S" => "foo"}) == "foo"
-    assert Dynamo.Decoder.decode(%{"M" => %{"M" => %{foo: %{"S" => "bar"}}}}) == %{foo: "bar"}
+    assert Dynamo.Decoder.decode(%{"M" => %{"foo" => %{"S" => "bar"}}}) == %{"foo" => "bar"}
 
     assert Dynamo.Decoder.decode(%{"BS" => ["U3Vubnk=", "UmFpbnk=", "U25vd3k="]}) ==
              MapSet.new(["U3Vubnk=", "UmFpbnk=", "U25vd3k="])

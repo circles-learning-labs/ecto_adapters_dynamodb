@@ -2,6 +2,14 @@
 
 [v2.x.x -> v3.x.x upgrade guide](/upgrade_guides/version_3_upgrade_guide.md)
 
+## Unreleased
+
+- Requires :ex_aws_dynamo 4.3, which no longer passes through maps that look like DynamoDB
+  attribute values. Fixes two regressions when running against that version:
+  - Fetching, `update_all` or `delete_all` over more than one page of results failed with a
+    `ValidationException`.
+  - Updating a field to `nil` stored the map `%{"NULL" => "true"}` rather than a null.
+
 ## v3.6.1
 - Adds support for handling three-element HTTP error tuples.
 
