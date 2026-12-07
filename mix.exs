@@ -70,7 +70,7 @@ defmodule Ecto.Adapters.DynamoDB.Mixfile do
     [
       {:confex, "~> 3.5.0"},
       {:ecto_sql, "~> 3.13"},
-      {:ex_aws_dynamo, "~> 4.1"},
+      {:ex_aws_dynamo, "~> 4.3"},
       {:excoveralls, "~> 0.18", only: :test},
       {:jason, "~> 1.0"},
       {:hackney, "~> 1.6"},

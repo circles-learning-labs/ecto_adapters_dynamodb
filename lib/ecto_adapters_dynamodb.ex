@@ -466,7 +466,8 @@ defmodule Ecto.Adapters.DynamoDB do
     updated_recursive = Ecto.Adapters.DynamoDB.RecursiveFetch.update_recursive_option(recursive)
 
     if fetch_result["LastEvaluatedKey"] != nil and updated_recursive.continue do
-      opts_with_offset = opts ++ [exclusive_start_key: fetch_result["LastEvaluatedKey"]]
+      opts_with_offset =
+        opts ++ [exclusive_start_key: Dynamo.Encoded.attributes(fetch_result["LastEvaluatedKey"])]
 
       delete_all_recursive(
         repo,
@@ -636,7 +637,8 @@ defmodule Ecto.Adapters.DynamoDB do
     updated_recursive = Ecto.Adapters.DynamoDB.RecursiveFetch.update_recursive_option(recursive)
 
     if fetch_result["LastEvaluatedKey"] != nil and updated_recursive.continue do
-      opts_with_offset = opts ++ [exclusive_start_key: fetch_result["LastEvaluatedKey"]]
+      opts_with_offset =
+        opts ++ [exclusive_start_key: Dynamo.Encoded.attributes(fetch_result["LastEvaluatedKey"])]
 
       update_all_recursive(
         repo,
@@ -1294,7 +1296,7 @@ defmodule Ecto.Adapters.DynamoDB do
   defp maybe_list(l) when is_list(l), do: l
   defp maybe_list(_), do: []
 
-  defp format_nil_or_val(_k, nil, _opts), do: %{"NULL" => "true"}
+  defp format_nil_or_val(_k, nil, _opts), do: nil
   defp format_nil_or_val(k, v, opts), do: format_val(k, v, opts)
 
   defp format_val(k, v, opts) do
